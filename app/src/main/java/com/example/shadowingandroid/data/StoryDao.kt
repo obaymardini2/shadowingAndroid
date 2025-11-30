@@ -1,0 +1,40 @@
+package com.example.shadowingandroid.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface StoryDao {
+    @Query("SELECT * FROM stories")
+    fun getAllStories(): Flow<List<Story>>
+
+    @Query("SELECT * FROM stories WHERE category = 'ADVENT' ORDER BY day ASC")
+    fun getAdventStories(): Flow<List<Story>>
+
+    @Query("SELECT * FROM stories WHERE category = 'MAX'")
+    fun getMaxStories(): Flow<List<Story>>
+
+    @Query("SELECT * FROM stories WHERE id = :id")
+    suspend fun getStoryById(id: String): Story?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStories(stories: List<Story>)
+
+    // Performance
+    @Insert
+    suspend fun insertPerformance(record: PerformanceRecord)
+
+    @Query("SELECT * FROM performance_records WHERE storyId = :storyId ORDER BY datePracticed DESC")
+    fun getPerformancesForStory(storyId: String): Flow<List<PerformanceRecord>>
+
+    // Vocabulary
+    @Insert
+    suspend fun insertVocabulary(vocab: Vocabulary)
+
+    @Query("SELECT * FROM vocabulary ORDER BY savedDate DESC")
+    fun getAllVocabulary(): Flow<List<Vocabulary>>
+}
+
