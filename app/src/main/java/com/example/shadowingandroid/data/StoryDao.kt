@@ -17,6 +17,9 @@ interface StoryDao {
     @Query("SELECT * FROM stories WHERE category = 'MAX'")
     fun getMaxStories(): Flow<List<Story>>
 
+    @Query("SELECT * FROM stories WHERE category = 'PRACTICE'")
+    fun getPracticeStories(): Flow<List<Story>>
+
     @Query("SELECT * FROM stories WHERE category = 'CUSTOM' ORDER BY id DESC")
     fun getCustomStories(): Flow<List<Story>>
 

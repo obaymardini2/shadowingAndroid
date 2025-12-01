@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -33,12 +34,13 @@ import java.time.LocalDate
 fun DashboardScreen(
     adventStories: List<Story>,
     maxStories: List<Story>,
+    practiceStories: List<Story>,
     completedStoryIds: Set<String>,
     onStoryClick: (String) -> Unit,
     onVocabularyClick: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Advent Calendar", "Max's Travels")
+    val tabs = listOf("Advent Calendar", "Max's Travels", "Practice Scripts")
 
     Scaffold(
         topBar = {
@@ -64,10 +66,55 @@ fun DashboardScreen(
         }
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues)) {
-            if (selectedTab == 0) {
-                AdventCalendar(stories = adventStories, completedStoryIds = completedStoryIds, onStoryClick = onStoryClick)
-            } else {
-                MaxTravelsGamifiedList(stories = maxStories, completedStoryIds = completedStoryIds, onStoryClick = onStoryClick)
+            when (selectedTab) {
+                0 -> AdventCalendar(stories = adventStories, completedStoryIds = completedStoryIds, onStoryClick = onStoryClick)
+                1 -> MaxTravelsGamifiedList(stories = maxStories, completedStoryIds = completedStoryIds, onStoryClick = onStoryClick)
+                2 -> PracticeScriptsList(stories = practiceStories, completedStoryIds = completedStoryIds, onStoryClick = onStoryClick)
+            }
+        }
+    }
+}
+
+@Composable
+fun PracticeScriptsList(stories: List<Story>, completedStoryIds: Set<String>, onStoryClick: (String) -> Unit) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(stories) { story ->
+            val isCompleted = completedStoryIds.contains(story.id)
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onStoryClick(story.id) },
+                elevation = CardDefaults.cardElevation(2.dp),
+                colors = CardDefaults.cardColors(containerColor = if (isCompleted) Color(0xFFE8F5E9) else MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = story.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = story.content.take(50) + "...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                    if (isCompleted) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Completed",
+                            tint = Color(0xFF4CAF50)
+                        )
+                    }
+                }
             }
         }
     }

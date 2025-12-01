@@ -38,11 +38,13 @@ class MainActivity : ComponentActivity() {
                     composable(Screen.Dashboard.route) {
                         val adventStories by repository.adventStories.collectAsState(initial = emptyList())
                         val maxStories by repository.maxStories.collectAsState(initial = emptyList())
+                        val practiceStories by repository.practiceStories.collectAsState(initial = emptyList())
                         val completedStories by repository.completedStoryIds.collectAsState(initial = emptyList())
 
                         DashboardScreen(
                             adventStories = adventStories,
                             maxStories = maxStories,
+                            practiceStories = practiceStories,
                             completedStoryIds = completedStories.toSet(),
                             onStoryClick = { id ->
                                 navController.navigate(Screen.Practice.createRoute(id))

@@ -6,6 +6,7 @@ class StoryRepository(private val storyDao: StoryDao) {
     val allStories: Flow<List<Story>> = storyDao.getAllStories()
     val adventStories: Flow<List<Story>> = storyDao.getAdventStories()
     val maxStories: Flow<List<Story>> = storyDao.getMaxStories()
+    val practiceStories: Flow<List<Story>> = storyDao.getPracticeStories()
     val customStories: Flow<List<Story>> = storyDao.getCustomStories()
 
     // Vocabulary

@@ -419,6 +419,32 @@ object InitialData {
             locationName = "Norwegen",
             lat = 60.4720,
             lng = 8.4689
+        ),
+
+        // Practice Stories
+        Story(
+            id = "practice-dentist",
+            title = "Zahnarzttermin vereinbaren",
+            content = "Guten Tag, hier ist Max Mustermann. Ich würde gerne einen Termin zur Kontrolle vereinbaren. Haben Sie nächste Woche noch etwas frei? Am besten wäre es vormittags. Ich habe keine Schmerzen, es ist nur eine Routineuntersuchung. Vielen Dank.",
+            category = "PRACTICE"
+        ),
+        Story(
+            id = "practice-ambulance",
+            title = "Notruf - Krankenwagen",
+            content = "Hallo, hier ist ein Notfall. Ich brauche dringend einen Krankenwagen. Wir sind in der Musterstraße 1, Nummer 5. Eine Person ist bewusstlos geworden und atmet schwer. Bitte kommen Sie schnell. Ich bleibe am Telefon.",
+            category = "PRACTICE"
+        ),
+        Story(
+            id = "practice-reservation",
+            title = "Tischreservierung",
+            content = "Guten Abend, ich möchte gerne einen Tisch für zwei Personen reservieren. Für diesen Samstag um 19 Uhr. Haben Sie noch einen Platz am Fenster? Mein Name ist Mustermann. Vielen Dank, bis Samstag.",
+            category = "PRACTICE"
+        ),
+        Story(
+            id = "practice-wg",
+            title = "WG-Besichtigungstermin",
+            content = "Hallo, hier ist Max. Ich rufe wegen Ihrer Bewerbung für das WG-Zimmer an. Ich würde Sie gerne zu einer Besichtigung einladen. Hätten Sie am Donnerstag Zeit, vorbeizukommen? Wir können uns dann die Wohnung ansehen und uns kennenlernen. Sagen wir 18 Uhr? Super, bis dann.",
+            category = "PRACTICE"
         )
     )
 }
