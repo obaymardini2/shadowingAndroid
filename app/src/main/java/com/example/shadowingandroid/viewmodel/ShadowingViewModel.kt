@@ -14,12 +14,15 @@ import androidx.lifecycle.viewModelScope
 import com.example.shadowingandroid.data.PerformanceRecord
 import com.example.shadowingandroid.data.Story
 import com.example.shadowingandroid.data.StoryRepository
+import com.example.shadowingandroid.data.Vocabulary
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.min
 
 data class ShadowingUiState(
     val isLoading: Boolean = false,
@@ -29,7 +32,9 @@ data class ShadowingUiState(
     val isPlaying: Boolean = false, // TTS playing
     val diffResult: List<DiffWord> = emptyList(),
     val score: Int = 0,
-    val previousPerformances: List<PerformanceRecord> = emptyList()
+    val previousPerformances: List<PerformanceRecord> = emptyList(),
+    val highlightedWordRange: IntRange? = null, // For TTS highlighting
+    val speechRate: Float = 1.0f // Default speed
 )
 
 data class DiffWord(
@@ -52,6 +57,8 @@ class ShadowingViewModel(
     private var tts: TextToSpeech? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private val context = application.applicationContext
+    
+    private var accumulatedText = ""
 
     init {
         tts = TextToSpeech(context, this)
@@ -75,13 +82,18 @@ class ShadowingViewModel(
             tts?.language = Locale.GERMAN
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
-                    _uiState.update { it.copy(isPlaying = true) }
+                    _uiState.update { it.copy(isPlaying = true, highlightedWordRange = null) }
                 }
                 override fun onDone(utteranceId: String?) {
-                    _uiState.update { it.copy(isPlaying = false) }
+                    _uiState.update { it.copy(isPlaying = false, highlightedWordRange = null) }
                 }
                 override fun onError(utteranceId: String?) {
-                    _uiState.update { it.copy(isPlaying = false) }
+                    _uiState.update { it.copy(isPlaying = false, highlightedWordRange = null) }
+                }
+                
+                override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                    super.onRangeStart(utteranceId, start, end, frame)
+                    _uiState.update { it.copy(highlightedWordRange = start until end) }
                 }
             })
         }
@@ -90,9 +102,23 @@ class ShadowingViewModel(
     fun toggleTts() {
         if (_uiState.value.isPlaying) {
             tts?.stop()
-            _uiState.update { it.copy(isPlaying = false) }
+            _uiState.update { it.copy(isPlaying = false, highlightedWordRange = null) }
         } else {
             val text = _uiState.value.story?.content ?: return
+            tts?.setSpeechRate(_uiState.value.speechRate)
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "story_tts")
+        }
+    }
+    
+    fun updateSpeechRate(rate: Float) {
+        _uiState.update { it.copy(speechRate = rate) }
+    }
+    
+    fun applySpeechRate() {
+        // If currently playing, restart playback with new rate
+        if (_uiState.value.isPlaying) {
+            val text = _uiState.value.story?.content ?: return
+            tts?.setSpeechRate(_uiState.value.speechRate)
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "story_tts")
         }
     }
@@ -106,26 +132,64 @@ class ShadowingViewModel(
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {
-                     _uiState.update { it.copy(isRecording = false) }
+                     // Don't stop recording in state, just restart listening if intent is still active
+                     if (_uiState.value.isRecording) {
+                         startListeningInternal()
+                     }
                 }
                 override fun onError(error: Int) {
-                    _uiState.update { it.copy(isRecording = false) }
+                    // Restart if it's a timeout or no match, but stop on critical errors
+                    if (_uiState.value.isRecording) {
+                         // Using a small delay or check error type could be better, 
+                         // but for continuous speech we often just restart.
+                         if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                             startListeningInternal()
+                         } else {
+                             // For other errors, maybe stop or log
+                             // Often we just want to keep trying for a smooth user experience
+                             startListeningInternal() 
+                         }
+                    } else {
+                        // Error happened after user stopped (or caused stopping)
+                        // Try to calculate diff with what we have
+                        calculateDiff(accumulatedText.trim())
+                    }
                 }
                 override fun onResults(results: Bundle?) {
                     val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     val text = matches?.firstOrNull() ?: ""
-                    _uiState.update { it.copy(userTranscript = text, isRecording = false) }
-                    calculateDiff(text)
+                    
+                    if (text.isNotBlank()) {
+                        accumulatedText += " $text"
+                        _uiState.update { it.copy(userTranscript = accumulatedText.trim()) }
+                    }
+                    
+                    if (_uiState.value.isRecording) {
+                        startListeningInternal()
+                    } else {
+                        // Recording stopped by user, calculate final diff
+                        calculateDiff(accumulatedText.trim())
+                    }
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
                      val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                      val text = matches?.firstOrNull() ?: ""
-                     _uiState.update { it.copy(userTranscript = text) }
+                     if (text.isNotBlank()) {
+                         val currentFullText = (accumulatedText + " " + text).trim()
+                         _uiState.update { it.copy(userTranscript = currentFullText) }
+                     }
                 }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
         }
 
+        // Clear diff result on start so we see original text
+        _uiState.update { it.copy(isRecording = true, userTranscript = "", diffResult = emptyList(), score = 0) }
+        accumulatedText = ""
+        startListeningInternal()
+    }
+    
+    private fun startListeningInternal() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
@@ -135,90 +199,102 @@ class ShadowingViewModel(
         viewModelScope.launch { // Ensure main thread
              try {
                  speechRecognizer?.startListening(intent)
-                 _uiState.update { it.copy(isRecording = true, userTranscript = "") }
              } catch (e: Exception) {
                  e.printStackTrace()
+                 _uiState.update { it.copy(isRecording = false) }
              }
         }
     }
 
     fun stopListening() {
-        speechRecognizer?.stopListening()
         _uiState.update { it.copy(isRecording = false) }
+        speechRecognizer?.stopListening()
+        // Calculate diff immediately in case onResults doesn't fire
+        calculateDiff(accumulatedText.trim())
     }
 
     private fun calculateDiff(userText: String) {
-        val targetText = _uiState.value.story?.content ?: return
-        
-        val targetWords = targetText.split(Regex("\\s+")).filter { it.isNotBlank() }
-        val userWords = userText.split(Regex("\\s+")).filter { it.isNotBlank() }
-        
-        // Simple diff logic (LCS based or just sequential match)
-        // For shadowing, sequential match is often enough, or a simple alignment.
-        // Let's do a very basic alignment for now.
-        
-        val diff = mutableListOf<DiffWord>()
-        var userIndex = 0
-        var targetIndex = 0
-        var matches = 0
-
-        // This is a naive comparison. For better results, use Levenshtein or DiffMatchPatch.
-        // Here we just mark words.
-        
-        // Optimization: use a simplified diff strategy
-        // We will try to match user words to target words.
-        
-        while (targetIndex < targetWords.size) {
-            val targetWord = targetWords[targetIndex]
-            // Clean punctuation for comparison
-            val cleanTarget = targetWord.replace(Regex("[^\\w]"), "")
+        viewModelScope.launch(Dispatchers.Default) {
+            val targetText = _uiState.value.story?.content ?: return@launch
             
-            if (userIndex < userWords.size) {
-                val userWord = userWords[userIndex]
-                val cleanUser = userWord.replace(Regex("[^\\w]"), "")
-                
-                if (cleanTarget.equals(cleanUser, ignoreCase = true)) {
-                    diff.add(DiffWord(targetWord, DiffType.MATCH))
-                    matches++
-                    userIndex++
-                } else {
-                    // Look ahead slightly to see if it was just a missed word
-                    var found = false
-                    for (k in 1..3) {
-                        if (userIndex + k < userWords.size) {
-                             val nextUser = userWords[userIndex + k].replace(Regex("[^\\w]"), "")
-                             if (cleanTarget.equals(nextUser, ignoreCase = true)) {
-                                 // The words in between were extra
-                                 for (j in 0 until k) {
-                                     diff.add(DiffWord(userWords[userIndex + j], DiffType.EXTRA))
-                                 }
-                                 diff.add(DiffWord(targetWord, DiffType.MATCH))
-                                 matches++
-                                 userIndex += k + 1
-                                 found = true
-                                 break
-                             }
-                        }
+            val targetWords = targetText.split(Regex("\\s+")).filter { it.isNotBlank() }
+            val userWords = userText.split(Regex("\\s+")).filter { it.isNotBlank() }
+            
+            val n = targetWords.size
+            val m = userWords.size
+            
+            // dp[i][j] stores the cost of aligning target[0..i-1] and user[0..j-1]
+            val dp = Array(n + 1) { IntArray(m + 1) }
+            
+            for (i in 0..n) dp[i][0] = i
+            for (j in 0..m) dp[0][j] = j
+            
+            for (i in 1..n) {
+                for (j in 1..m) {
+                    val targetWord = targetWords[i - 1]
+                    val userWord = userWords[j - 1]
+                    val cleanTarget = targetWord.replace(Regex("[^\\p{L}\\p{N}]"), "") // Support Unicode letters
+                    val cleanUser = userWord.replace(Regex("[^\\p{L}\\p{N}]"), "")
+                    
+                    val cost = if (cleanTarget.equals(cleanUser, ignoreCase = true)) 0 else 1
+                    
+                    dp[i][j] = min(
+                        dp[i - 1][j] + 1, // Deletion (Missed)
+                        min(
+                            dp[i][j - 1] + 1, // Insertion (Extra)
+                            dp[i - 1][j - 1] + cost // Match or Substitution
+                        )
+                    )
+                }
+            }
+            
+            val diff = mutableListOf<DiffWord>()
+            var i = n
+            var j = m
+            var matches = 0
+            
+            while (i > 0 || j > 0) {
+                if (i > 0 && j > 0) {
+                    val targetWord = targetWords[i - 1]
+                    val userWord = userWords[j - 1]
+                    val cleanTarget = targetWord.replace(Regex("[^\\p{L}\\p{N}]"), "")
+                    val cleanUser = userWord.replace(Regex("[^\\p{L}\\p{N}]"), "")
+                    
+                    val cost = if (cleanTarget.equals(cleanUser, ignoreCase = true)) 0 else 1
+                    
+                    // If match, take diagonal
+                    if (cost == 0 && dp[i][j] == dp[i - 1][j - 1]) {
+                        diff.add(0, DiffWord(targetWord, DiffType.MATCH))
+                        matches++
+                        i--
+                        j--
+                        continue
                     }
                     
-                    if (!found) {
-                         diff.add(DiffWord(targetWord, DiffType.MISSED))
+                    // Check if substitution is the best path
+                    val subCost = dp[i - 1][j - 1]
+                    if (dp[i][j] == subCost + 1) {
+                         // Treat as Extra + Missed
+                         diff.add(0, DiffWord(userWord, DiffType.EXTRA))
+                         diff.add(0, DiffWord(targetWord, DiffType.MISSED))
+                         i--
+                         j--
+                         continue
                     }
                 }
-            } else {
-                diff.add(DiffWord(targetWord, DiffType.MISSED))
+                
+                if (j > 0 && (i == 0 || dp[i][j] == dp[i][j - 1] + 1)) {
+                    diff.add(0, DiffWord(userWords[j - 1], DiffType.EXTRA))
+                    j--
+                } else if (i > 0 && (j == 0 || dp[i][j] == dp[i - 1][j] + 1)) {
+                    diff.add(0, DiffWord(targetWords[i - 1], DiffType.MISSED))
+                    i--
+                }
             }
-            targetIndex++
-        }
-        
-        // Add remaining user words as extra
-        while (userIndex < userWords.size) {
-            diff.add(DiffWord(userWords[userIndex], DiffType.EXTRA))
-            userIndex++
-        }
 
-        val score = if (targetWords.isNotEmpty()) (matches.toFloat() / targetWords.size * 100).toInt() else 0
-        _uiState.update { it.copy(diffResult = diff, score = score) }
+            val score = if (targetWords.isNotEmpty()) (matches.toFloat() / targetWords.size * 100).toInt() else 0
+            _uiState.update { it.copy(diffResult = diff, score = score) }
+        }
     }
 
     fun savePerformance() {
@@ -236,6 +312,22 @@ class ShadowingViewModel(
         }
     }
 
+    fun addToVocabulary(word: String) {
+        val storyContent = _uiState.value.story?.content ?: return
+        val sentences = storyContent.split(Regex("(?<=[.!?])\\s+"))
+        val contextSentence = sentences.find { it.contains(word, ignoreCase = true) } ?: "Context not found"
+
+        viewModelScope.launch {
+            repository.addVocabulary(
+                Vocabulary(
+                    word = word,
+                    contextSentence = contextSentence.trim(),
+                    savedDate = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         tts?.stop()
@@ -243,4 +335,3 @@ class ShadowingViewModel(
         speechRecognizer?.destroy()
     }
 }
-

@@ -3,6 +3,8 @@ package com.example.shadowingandroid.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
@@ -17,7 +20,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -40,6 +45,32 @@ fun PracticeScreen(
             }
         }
     )
+    
+    var selectedWord by remember { mutableStateOf<String?>(null) }
+    var showVocabDialog by remember { mutableStateOf(false) }
+
+    if (showVocabDialog && selectedWord != null) {
+        AlertDialog(
+            onDismissRequest = { showVocabDialog = false },
+            title = { Text("Add to Vocabulary?") },
+            text = { Text("Do you want to save '$selectedWord' to your vocabulary bank?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.addToVocabulary(selectedWord!!)
+                        showVocabDialog = false
+                    }
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVocabDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -61,6 +92,31 @@ fun PracticeScreen(
                         contentDescription = "TTS"
                     )
                 }
+                
+                // Speed Control Slider
+                // We use a Box with fixed width to ensure layout consistency
+                Box(
+                    modifier = Modifier
+                        .width(120.dp)
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Slider(
+                            value = uiState.speechRate,
+                            onValueChange = { viewModel.updateSpeechRate(it) },
+                            onValueChangeFinished = { viewModel.applySpeechRate() },
+                            valueRange = 0.5f..2.0f,
+                            steps = 0
+                        )
+                        Text(
+                            text = "${String.format("%.1f", uiState.speechRate)}x",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.weight(1f))
                 
                 // Record Button
@@ -104,11 +160,53 @@ fun PracticeScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
+                
                 Text(text = buildDiffString(uiState.diffResult), style = MaterialTheme.typography.bodyLarge)
             } else {
+                // Interactive Text for Vocabulary Selection & TTS Highlighting
+                val content = uiState.story?.content ?: ""
+                val annotatedString = buildAnnotatedString { 
+                    append(content)
+                    
+                    // Apply highlighting if playing
+                    if (uiState.isPlaying && uiState.highlightedWordRange != null) {
+                        val range = uiState.highlightedWordRange!!
+                        // Ensure range is valid
+                        if (range.first >= 0 && range.last < content.length) {
+                            addStyle(
+                                style = SpanStyle(background = Color.Yellow.copy(alpha = 0.4f)),
+                                start = range.first,
+                                end = range.last
+                            )
+                        }
+                    }
+                }
+                
+                var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+                
                 Text(
-                    text = uiState.story?.content ?: "",
-                    style = MaterialTheme.typography.bodyLarge
+                    text = annotatedString,
+                    style = MaterialTheme.typography.bodyLarge,
+                    onTextLayout = { layoutResult = it },
+                    modifier = Modifier.pointerInput(content) {
+                        detectTapGestures { pos ->
+                            layoutResult?.let { layoutResult ->
+                                val offset = layoutResult.getOffsetForPosition(pos)
+                                val wordRange = getWordRangeAtOffset(content, offset)
+                                if (wordRange != null) {
+                                    selectedWord = content.substring(wordRange)
+                                    showVocabDialog = true
+                                }
+                            }
+                        }
+                    }
+                )
+                
+                Text(
+                    text = "(Tap a word to add to vocabulary)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.Gray,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
 
@@ -119,6 +217,29 @@ fun PracticeScreen(
             }
         }
     }
+}
+
+fun getWordRangeAtOffset(text: String, offset: Int): IntRange? {
+    if (offset < 0 || offset >= text.length) return null
+    
+    // Don't select if clicking whitespace
+    if (text[offset].isWhitespace()) return null
+
+    var start = offset
+    var end = offset
+
+    while (start > 0 && !text[start - 1].isWhitespace() && !text[start - 1].isPunctuation()) {
+        start--
+    }
+    while (end < text.length && !text[end].isWhitespace() && !text[end].isPunctuation()) {
+        end++
+    }
+    
+    return if (start < end) start until end else null
+}
+
+fun Char.isPunctuation(): Boolean {
+    return !this.isLetterOrDigit()
 }
 
 fun buildDiffString(diff: List<DiffWord>) = buildAnnotatedString {
@@ -134,4 +255,3 @@ fun buildDiffString(diff: List<DiffWord>) = buildAnnotatedString {
         }
     }
 }
-

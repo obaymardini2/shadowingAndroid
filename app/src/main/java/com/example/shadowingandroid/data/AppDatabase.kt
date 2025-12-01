@@ -9,7 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-@Database(entities = [Story::class, PerformanceRecord::class, Vocabulary::class], version = 1, exportSchema = false)
+@Database(entities = [Story::class, PerformanceRecord::class, Vocabulary::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun storyDao(): StoryDao
 
@@ -24,6 +24,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "shadowing_database"
                 )
+                .fallbackToDestructiveMigration() // Force clear on version change to reload fresh data
                 .addCallback(AppDatabaseCallback(scope))
                 .build()
                 INSTANCE = instance
@@ -43,14 +44,20 @@ abstract class AppDatabase : RoomDatabase() {
                 }
             }
         }
+        
+        // Also repopulate on destructive migration if needed, but onCreate is usually called then too.
+        override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
+             super.onDestructiveMigration(db)
+             INSTANCE?.let { database ->
+                scope.launch(Dispatchers.IO) {
+                    populateDatabase(database.storyDao())
+                }
+            }
+        }
     }
 }
 
 suspend fun populateDatabase(storyDao: StoryDao) {
-    // Check if data exists
-    val existing = storyDao.getStoryById("advent-1")
-    if (existing == null) {
-        storyDao.insertStories(InitialData.stories)
-    }
+    // Always try to insert/update stories to ensure we have the full list
+    storyDao.insertStories(InitialData.stories)
 }
-

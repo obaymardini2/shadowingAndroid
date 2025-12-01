@@ -19,6 +19,7 @@ import com.example.shadowingandroid.data.StoryRepository
 import com.example.shadowingandroid.ui.DashboardScreen
 import com.example.shadowingandroid.ui.PracticeScreen
 import com.example.shadowingandroid.ui.Screen
+import com.example.shadowingandroid.ui.VocabularyScreen
 import com.example.shadowingandroid.viewmodel.ShadowingViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -37,12 +38,17 @@ class MainActivity : ComponentActivity() {
                     composable(Screen.Dashboard.route) {
                         val adventStories by repository.adventStories.collectAsState(initial = emptyList())
                         val maxStories by repository.maxStories.collectAsState(initial = emptyList())
+                        val completedStories by repository.completedStoryIds.collectAsState(initial = emptyList())
 
                         DashboardScreen(
                             adventStories = adventStories,
                             maxStories = maxStories,
+                            completedStoryIds = completedStories.toSet(),
                             onStoryClick = { id ->
                                 navController.navigate(Screen.Practice.createRoute(id))
+                            },
+                            onVocabularyClick = {
+                                navController.navigate(Screen.Vocabulary.route)
                             }
                         )
                     }
@@ -58,6 +64,13 @@ class MainActivity : ComponentActivity() {
 
                         PracticeScreen(
                             viewModel = viewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable(Screen.Vocabulary.route) {
+                        val vocabulary by repository.allVocabulary.collectAsState(initial = emptyList())
+                        VocabularyScreen(
+                            vocabularyList = vocabulary,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -79,4 +92,3 @@ class ShadowingViewModelFactory(
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
-

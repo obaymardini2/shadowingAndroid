@@ -17,11 +17,17 @@ interface StoryDao {
     @Query("SELECT * FROM stories WHERE category = 'MAX'")
     fun getMaxStories(): Flow<List<Story>>
 
+    @Query("SELECT * FROM stories WHERE category = 'CUSTOM' ORDER BY id DESC")
+    fun getCustomStories(): Flow<List<Story>>
+
     @Query("SELECT * FROM stories WHERE id = :id")
     suspend fun getStoryById(id: String): Story?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertStories(stories: List<Story>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStory(story: Story)
 
     // Performance
     @Insert
@@ -30,6 +36,9 @@ interface StoryDao {
     @Query("SELECT * FROM performance_records WHERE storyId = :storyId ORDER BY datePracticed DESC")
     fun getPerformancesForStory(storyId: String): Flow<List<PerformanceRecord>>
 
+    @Query("SELECT DISTINCT storyId FROM performance_records")
+    fun getCompletedStoryIds(): Flow<List<String>>
+
     // Vocabulary
     @Insert
     suspend fun insertVocabulary(vocab: Vocabulary)
@@ -37,4 +46,3 @@ interface StoryDao {
     @Query("SELECT * FROM vocabulary ORDER BY savedDate DESC")
     fun getAllVocabulary(): Flow<List<Vocabulary>>
 }
-
