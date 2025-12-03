@@ -36,6 +36,7 @@ fun DashboardScreen(
     maxStories: List<Story>,
     practiceStories: List<Story>,
     completedStoryIds: Set<String>,
+    storyScores: Map<String, Int>,
     onStoryClick: (String) -> Unit,
     onVocabularyClick: () -> Unit
 ) {
@@ -67,22 +68,24 @@ fun DashboardScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues)) {
             when (selectedTab) {
-                0 -> AdventCalendar(stories = adventStories, completedStoryIds = completedStoryIds, onStoryClick = onStoryClick)
-                1 -> MaxTravelsGamifiedList(stories = maxStories, completedStoryIds = completedStoryIds, onStoryClick = onStoryClick)
-                2 -> PracticeScriptsList(stories = practiceStories, completedStoryIds = completedStoryIds, onStoryClick = onStoryClick)
+                0 -> AdventCalendar(stories = adventStories, completedStoryIds = completedStoryIds, storyScores = storyScores, onStoryClick = onStoryClick)
+                1 -> MaxTravelsGamifiedList(stories = maxStories, completedStoryIds = completedStoryIds, storyScores = storyScores, onStoryClick = onStoryClick)
+                2 -> PracticeScriptsList(stories = practiceStories, completedStoryIds = completedStoryIds, storyScores = storyScores, onStoryClick = onStoryClick)
             }
         }
     }
 }
 
 @Composable
-fun PracticeScriptsList(stories: List<Story>, completedStoryIds: Set<String>, onStoryClick: (String) -> Unit) {
+fun PracticeScriptsList(stories: List<Story>, completedStoryIds: Set<String>, storyScores: Map<String, Int>, onStoryClick: (String) -> Unit) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(stories) { story ->
             val isCompleted = completedStoryIds.contains(story.id)
+            val score = storyScores[story.id]
+            
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -107,8 +110,15 @@ fun PracticeScriptsList(stories: List<Story>, completedStoryIds: Set<String>, on
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
-                    if (isCompleted) {
-                        Icon(
+                    if (isCompleted && score != null) {
+                        Text(
+                            text = "$score%",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color(0xFF4CAF50),
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else if (isCompleted) {
+                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Completed",
                             tint = Color(0xFF4CAF50)
@@ -121,7 +131,7 @@ fun PracticeScriptsList(stories: List<Story>, completedStoryIds: Set<String>, on
 }
 
 @Composable
-fun AdventCalendar(stories: List<Story>, completedStoryIds: Set<String>, onStoryClick: (String) -> Unit) {
+fun AdventCalendar(stories: List<Story>, completedStoryIds: Set<String>, storyScores: Map<String, Int>, onStoryClick: (String) -> Unit) {
     val currentDay = LocalDate.now().dayOfMonth
     val isDecember = LocalDate.now().monthValue == 12
     
@@ -135,8 +145,9 @@ fun AdventCalendar(stories: List<Story>, completedStoryIds: Set<String>, onStory
             val day = story.day ?: 0
             val isUnlocked = if (isDecember) day <= currentDay else true 
             val isCompleted = completedStoryIds.contains(story.id)
+            val score = storyScores[story.id]
             
-            AdventDoor(day = day, isUnlocked = isUnlocked, isCompleted = isCompleted) {
+            AdventDoor(day = day, isUnlocked = isUnlocked, isCompleted = isCompleted, score = score) {
                 if (isUnlocked) onStoryClick(story.id)
             }
         }
@@ -144,7 +155,7 @@ fun AdventCalendar(stories: List<Story>, completedStoryIds: Set<String>, onStory
 }
 
 @Composable
-fun AdventDoor(day: Int, isUnlocked: Boolean, isCompleted: Boolean, onClick: () -> Unit) {
+fun AdventDoor(day: Int, isUnlocked: Boolean, isCompleted: Boolean, score: Int?, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .aspectRatio(1f)
@@ -156,7 +167,9 @@ fun AdventDoor(day: Int, isUnlocked: Boolean, isCompleted: Boolean, onClick: () 
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (isUnlocked) {
-                if (isCompleted) {
+                if (isCompleted && score != null) {
+                    Text(text = "$score%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                } else if (isCompleted) {
                     Icon(Icons.Default.Check, contentDescription = "Completed", tint = Color.White)
                 } else {
                     Text(text = "$day", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -169,18 +182,20 @@ fun AdventDoor(day: Int, isUnlocked: Boolean, isCompleted: Boolean, onClick: () 
 }
 
 @Composable
-fun MaxTravelsGamifiedList(stories: List<Story>, completedStoryIds: Set<String>, onStoryClick: (String) -> Unit) {
+fun MaxTravelsGamifiedList(stories: List<Story>, completedStoryIds: Set<String>, storyScores: Map<String, Int>, onStoryClick: (String) -> Unit) {
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp) // Spacing handled by items for line continuity
     ) {
         itemsIndexed(stories) { index, story ->
             val isCompleted = completedStoryIds.contains(story.id)
+            val score = storyScores[story.id]
             TravelLevelItem(
                 story = story,
                 index = index + 1,
                 isLast = index == stories.lastIndex,
                 isCompleted = isCompleted,
+                score = score,
                 onClick = { onStoryClick(story.id) }
             )
         }
@@ -188,7 +203,7 @@ fun MaxTravelsGamifiedList(stories: List<Story>, completedStoryIds: Set<String>,
 }
 
 @Composable
-fun TravelLevelItem(story: Story, index: Int, isLast: Boolean, isCompleted: Boolean, onClick: () -> Unit) {
+fun TravelLevelItem(story: Story, index: Int, isLast: Boolean, isCompleted: Boolean, score: Int?, onClick: () -> Unit) {
     IntrinsicHeightRow(modifier = Modifier.fillMaxWidth()) {
         // Timeline Column
         Column(
@@ -280,11 +295,20 @@ fun TravelLevelItem(story: Story, index: Int, isLast: Boolean, isCompleted: Bool
                             )
                         }
                     }
-                    Icon(
-                        imageVector = if (isCompleted) Icons.Default.Check else Icons.Default.Flight,
-                        contentDescription = "Go",
-                        tint = if (isCompleted) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
-                    )
+                    if (isCompleted && score != null) {
+                         Text(
+                            text = "$score%",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color(0xFF4CAF50),
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (isCompleted) Icons.Default.Check else Icons.Default.Flight,
+                            contentDescription = "Go",
+                            tint = if (isCompleted) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }

@@ -42,6 +42,9 @@ interface StoryDao {
     @Query("SELECT DISTINCT storyId FROM performance_records")
     fun getCompletedStoryIds(): Flow<List<String>>
 
+    @Query("SELECT storyId, MAX(score) as maxScore FROM performance_records GROUP BY storyId")
+    fun getStoryMaxScores(): Flow<List<StoryScore>>
+
     // Vocabulary
     @Insert
     suspend fun insertVocabulary(vocab: Vocabulary)

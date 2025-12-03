@@ -73,6 +73,9 @@ dependencies {
     // Icons
     implementation("androidx.compose.material:material-icons-extended:1.6.7")
 
+    // Gson
+    implementation("com.google.code.gson:gson:2.10.1")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

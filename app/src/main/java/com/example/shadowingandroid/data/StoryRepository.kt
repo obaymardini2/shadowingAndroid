@@ -14,6 +14,7 @@ class StoryRepository(private val storyDao: StoryDao) {
 
     // Progress
     val completedStoryIds: Flow<List<String>> = storyDao.getCompletedStoryIds()
+    val storyScores: Flow<List<StoryScore>> = storyDao.getStoryMaxScores()
 
     suspend fun getStory(id: String): Story? = storyDao.getStoryById(id)
 

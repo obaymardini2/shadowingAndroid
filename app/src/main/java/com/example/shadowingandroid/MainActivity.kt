@@ -40,12 +40,16 @@ class MainActivity : ComponentActivity() {
                         val maxStories by repository.maxStories.collectAsState(initial = emptyList())
                         val practiceStories by repository.practiceStories.collectAsState(initial = emptyList())
                         val completedStories by repository.completedStoryIds.collectAsState(initial = emptyList())
+                        val storyScoresList by repository.storyScores.collectAsState(initial = emptyList())
+                        
+                        val storyScores = storyScoresList.associate { it.storyId to it.maxScore }
 
                         DashboardScreen(
                             adventStories = adventStories,
                             maxStories = maxStories,
                             practiceStories = practiceStories,
                             completedStoryIds = completedStories.toSet(),
+                            storyScores = storyScores,
                             onStoryClick = { id ->
                                 navController.navigate(Screen.Practice.createRoute(id))
                             },

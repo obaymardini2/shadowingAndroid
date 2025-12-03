@@ -233,10 +233,10 @@ class ShadowingViewModel(
                 for (j in 1..m) {
                     val targetWord = targetWords[i - 1]
                     val userWord = userWords[j - 1]
-                    val cleanTarget = targetWord.replace(Regex("[^\\p{L}\\p{N}]"), "") // Support Unicode letters
-                    val cleanUser = userWord.replace(Regex("[^\\p{L}\\p{N}]"), "")
+                    val cleanTarget = normalizeToken(targetWord)
+                    val cleanUser = normalizeToken(userWord)
                     
-                    val cost = if (cleanTarget.equals(cleanUser, ignoreCase = true)) 0 else 1
+                    val cost = if (cleanTarget == cleanUser) 0 else 1
                     
                     dp[i][j] = min(
                         dp[i - 1][j] + 1, // Deletion (Missed)
@@ -257,10 +257,10 @@ class ShadowingViewModel(
                 if (i > 0 && j > 0) {
                     val targetWord = targetWords[i - 1]
                     val userWord = userWords[j - 1]
-                    val cleanTarget = targetWord.replace(Regex("[^\\p{L}\\p{N}]"), "")
-                    val cleanUser = userWord.replace(Regex("[^\\p{L}\\p{N}]"), "")
+                    val cleanTarget = normalizeToken(targetWord)
+                    val cleanUser = normalizeToken(userWord)
                     
-                    val cost = if (cleanTarget.equals(cleanUser, ignoreCase = true)) 0 else 1
+                    val cost = if (cleanTarget == cleanUser) 0 else 1
                     
                     // If match, take diagonal
                     if (cost == 0 && dp[i][j] == dp[i - 1][j - 1]) {
@@ -295,6 +295,45 @@ class ShadowingViewModel(
             val score = if (targetWords.isNotEmpty()) (matches.toFloat() / targetWords.size * 100).toInt() else 0
             _uiState.update { it.copy(diffResult = diff, score = score) }
         }
+    }
+
+    private fun normalizeToken(token: String): String {
+        val cleaned = token.replace(Regex("[^\\p{L}\\p{N}]"), "").lowercase(Locale.getDefault())
+        
+        val numberMap = mapOf(
+            "null" to "0",
+            "eins" to "1",
+            "ein" to "1", 
+            "zwei" to "2",
+            "drei" to "3",
+            "vier" to "4",
+            "fünf" to "5",
+            "sechs" to "6",
+            "sieben" to "7",
+            "acht" to "8",
+            "neun" to "9",
+            "zehn" to "10",
+            "elf" to "11",
+            "zwölf" to "12",
+            "dreizehn" to "13",
+            "vierzehn" to "14",
+            "fünfzehn" to "15",
+            "sechzehn" to "16",
+            "siebzehn" to "17",
+            "achtzehn" to "18",
+            "neunzehn" to "19",
+            "zwanzig" to "20",
+            "dreißig" to "30",
+            "vierzig" to "40",
+            "fünfzig" to "50",
+            "sechzig" to "60",
+            "siebzig" to "70",
+            "achtzig" to "80",
+            "neunzig" to "90",
+            "hundert" to "100"
+        )
+        
+        return numberMap[cleaned] ?: cleaned
     }
 
     fun savePerformance() {
