@@ -55,6 +55,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onVocabularyClick = {
                                 navController.navigate(Screen.Vocabulary.route)
+                            },
+                            onImpersonationClick = {
+                                navController.navigate(Screen.Impersonation.route)
                             }
                         )
                     }
@@ -79,6 +82,9 @@ class MainActivity : ComponentActivity() {
                             vocabularyList = vocabulary,
                             onBack = { navController.popBackStack() }
                         )
+                    }
+                    composable(Screen.Impersonation.route) {
+                         com.example.shadowingandroid.ui.ImpersonationScreen()
                     }
                 }
             }

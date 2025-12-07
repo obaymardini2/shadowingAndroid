@@ -83,5 +83,13 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+
+    // TarsosDSP
+    implementation("be.tarsos.dsp:core:2.5")
+    implementation("be.tarsos.dsp:jvm:2.5")
+
+    // YoutubeDL-Android
+    implementation("com.github.yausername.youtubedl-android:library:0.14.4")
+    implementation("com.github.yausername.youtubedl-android:ffmpeg:0.14.4")
 }
 

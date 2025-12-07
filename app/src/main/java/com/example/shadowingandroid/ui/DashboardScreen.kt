@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,7 +39,8 @@ fun DashboardScreen(
     completedStoryIds: Set<String>,
     storyScores: Map<String, Int>,
     onStoryClick: (String) -> Unit,
-    onVocabularyClick: () -> Unit
+    onVocabularyClick: () -> Unit,
+    onImpersonationClick: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Advent Calendar", "Max's Travels", "Practice Scripts")
@@ -49,6 +51,9 @@ fun DashboardScreen(
                 TopAppBar(
                     title = { Text("Shadowing") },
                     actions = {
+                        IconButton(onClick = onImpersonationClick) {
+                            Icon(Icons.Default.RecordVoiceOver, contentDescription = "Impersonation")
+                        }
                         IconButton(onClick = onVocabularyClick) {
                             Icon(Icons.Default.MenuBook, contentDescription = "Vocabulary")
                         }
